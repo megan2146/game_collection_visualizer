@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Estante 3D - Mi Colección</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070709;
+            --bg-radial: radial-gradient(circle at 50% 45%, #1c1f2e 0%, #090a0f 60%, #040406 100%);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-dark);
+            background-image: var(--bg-radial);
+            color: #f4f4f5;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .coverflow-viewport {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            perspective: 1200px;
+            overflow: hidden;
+        }
+
+        .coverflow-track {
+            display: flex;
+            align-items: center;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            width: 100%;
+            height: 100%;
+            padding-left: calc(50vw - 110px);
+            padding-right: calc(50vw - 110px);
+            perspective: 1200px;
+            transform-style: preserve-3d;
+        }
+
+        .cf-slot {
+            flex: 0 0 220px;
+            height: 360px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            scroll-snap-align: center;
+            position: relative;
+            perspective: 1000px;
+            transform-style: preserve-3d;
+            transition: z-index 0.1s;
+        }
+
+        .cf-pivot {
+            transform-style: preserve-3d;
+            will-change: transform, opacity;
+            cursor: pointer;
+            position: relative;
+            -webkit-box-reflect: below 14px linear-gradient(transparent 68%, rgba(255, 255, 255, 0.16) 100%);
+        }
+
+        .game-box {
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            width: var(--w);
+            height: var(--h);
+        }
+
+        .game-box.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        /* --- SISTEMA DE MOLDES POR CONSOLA --- */
+
+        /* PS1: Jewel case casi cuadrada */
+        .mold-PS1 {
+            --w: 204px;
+            --h: 178px;
+            --d: 18px;
+            --accent: #38bdf8;
+            --spine-bg: #18181b;
+            --front-bg: linear-gradient(145deg, #1e222b 0%, #0d0f14 100%);
+        }
+
+        /* PS2: Caja DVD alta */
+        .mold-PS2 {
+            --w: 178px;
+            --h: 252px;
+            --d: 20px;
+            --accent: #2563eb;
+            --spine-bg: #0f172a;
+            --front-bg: linear-gradient(155deg, #131b33 0%, #090d1a 100%);
+        }
+
+        /* PS3: Estuche Blu-ray (más compacto que DVD) */
+        .mold-PS3 {
+            --w: 172px;
+            --h: 216px;
+            --d: 14px;
+            --accent: #6366f1;
+            --spine-bg: #0b1020;
+            --front-bg: linear-gradient(155deg, #0f172a 0%, #050810 100%);
+        }
+
+        /* PS4: Estuche Blu-ray azul */
+        .mold-PS4 {
+            --w: 172px;
+            --h: 216px;
+            --d: 14px;
+            --accent: #3b82f6;
+            --spine-bg: #0a1a2e;
+            --front-bg: linear-gradient(155deg, #0c1e37 0%, #050c17 100%);
+        }
+
+        /* PS5: Estuche Blu-ray blanco/destacado */
+        .mold-PS5 {
+            --w: 172px;
+            --h: 216px;
+            --d: 14px;
+            --accent: #e2e8f0;
+            --spine-bg: #e2e8f0;
+            --front-bg: linear-gradient(155deg, #16233a 0%, #050810 100%);
+        }
+
+        /* PSP: Estuche UMD compacto (jewel pequeño) */
+        .mold-PSP {
+            --w: 158px;
+            --h: 168px;
+            --d: 16px;
+            --accent: #06b6d4;
+            --spine-bg: #0b1929;
+            --front-bg: linear-gradient(145deg, #0c1a2b 0%, #050b15 100%);
+        }
+
+        /* N64: Caja de cartón horizontal retro */
+        .mold-N64 {
+            --w: 232px;
+            --h: 162px;
+            --d: 32px;
+            --accent: #facc15;
+            --spine-bg: #1f2937;
+            --front-bg: linear-gradient(140deg, #1e2028 0%, #101218 100%);
+        }
+
+        .face {
+            position: absolute;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+        }
+
+        .face-front {
+            width: var(--w);
+            height: var(--h);
+            background: var(--front-bg);
+            transform: translateZ(calc(var(--d) / 2));
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+        }
+
+        .face-front::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(125deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 35%, transparent 55%);
+            pointer-events: none;
+        }
+
+        .face-back {
+            width: var(--w);
+            height: var(--h);
+            background: linear-gradient(160deg, #18181b 0%, #0b0b0e 100%);
+            transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.7);
+        }
+
+        .face-spine-left {
+            width: var(--d);
+            height: var(--h);
+            left: calc((var(--w) - var(--d)) / 2);
+            background: var(--spine-bg);
+            transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-left: 1px solid rgba(255,255,255,0.18);
+            border-right: 1px solid rgba(0,0,0,0.6);
+        }
+
+        .face-spine-right {
+            width: var(--d);
+            height: var(--h);
+            left: calc((var(--w) - var(--d)) / 2);
+            background: #0d0d10;
+            transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+            border-left: 1px solid rgba(0,0,0,0.6);
+            border-right: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .spine-text {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.9);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-height: calc(var(--h) - 20px);
+        }
+
+        /* Lomo PS5 (claro): texto oscuro para contraste */
+        .mold-PS5 .spine-text {
+            color: #0f172a;
+        }
+
+        .shelf-line {
+            position: absolute;
+            bottom: 18%;
+            left: 5%;
+            right: 5%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+            pointer-events: none;
+        }
+
+        .console-strip {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            padding: 5px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .mold-PS1 .console-strip { background: #000; color: #fff; border-bottom: 2px solid #38bdf8; }
+        .mold-PS2 .console-strip { background: #000; color: #fff; border-bottom: 2px solid #2563eb; }
+        .mold-PS3 .console-strip { background: #000; color: #fff; border-bottom: 2px solid #6366f1; }
+        .mold-PS4 .console-strip { background: #000; color: #fff; border-bottom: 2px solid #3b82f6; }
+        .mold-PS5 .console-strip { background: #e2e8f0; color: #0f172a; border-bottom: 2px solid #0ea5e9; }
+        .mold-PSP .console-strip { background: #000; color: #fff; border-bottom: 2px solid #06b6d4; }
+        .mold-N64 .console-strip { background: #111827; color: #facc15; border-bottom: 2px solid #ef4444; }
+    </style>
+</head>
+<body>
+
+    <header class="w-full pt-4 pb-2 px-4 z-30 flex flex-col gap-3 max-w-2xl mx-auto">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-900/40">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm font-bold tracking-tight text-white leading-none">Estante 3D</h1>
+                    <p id="counterText" class="text-[11px] text-zinc-400 mt-0.5">Cargando colección...</p>
+                </div>
+            </div>
+
+            <button id="openSyncBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900/90 border border-white/10 text-xs font-medium text-zinc-200 hover:bg-zinc-800 active:scale-95 transition shadow-lg">
+                <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                Sincronizar
+            </button>
+        </div>
+
+        <!-- Filtros por Consola (solo 7 consolas soportadas) -->
+        <nav id="filterBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button data-filter="Todas" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-white text-black shadow">Todas</button>
+            <button data-filter="N64" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">N64</button>
+            <button data-filter="PS1" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PS1</button>
+            <button data-filter="PS2" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PS2</button>
+            <button data-filter="PS3" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PS3</button>
+            <button data-filter="PS4" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PS4</button>
+            <button data-filter="PS5" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PS5</button>
+            <button data-filter="PSP" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PSP</button>
+        </nav>
+    </header>
+
+    <main class="coverflow-viewport">
+        <div class="shelf-line"></div>
+        <div id="coverflowTrack" class="coverflow-track no-scrollbar"></div>
+    </main>
+
+    <footer class="w-full px-5 pb-6 pt-2 z-30 max-w-md mx-auto text-center">
+        <div class="flex flex-col items-center">
+            <div class="flex items-center gap-2 mb-1">
+                <span id="activeConsoleBadge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">PS2</span>
+                <span id="activeRegion" class="text-[10px] font-semibold text-zinc-400 uppercase tracking-widest">NTSC</span>
+            </div>
+            <h2 id="activeTitle" class="text-lg font-extrabold tracking-tight text-white truncate max-w-full">Cargando...</h2>
+            <p id="activeSub" class="text-xs text-zinc-400 mt-0.5">Toca la caja central para ver los detalles</p>
+        </div>
+        <div class="mt-4 flex items-center justify-center gap-1.5" id="dotsContainer"></div>
+    </footer>
+
+    <div id="syncModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-4">
+        <div class="w-full max-w-md bg-zinc-950 border border-white/15 rounded-2xl p-5 shadow-2xl transform transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-white">Sincronizar con Google Sheets</h3>
+                <button id="closeSyncBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <p class="text-xs text-zinc-400 leading-relaxed mb-3">
+                Pega la URL de tu <strong>Web App de Apps Script</strong> (JSON) o tu enlace CSV publicado. La lista se guarda en la memoria local de tu dispositivo para funcionar sin internet.
+            </p>
+
+            <label class="block text-[11px] font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">URL de Google Sheets (JSON)</label>
+            <input id="sheetUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/15 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500 mb-3">
+
+            <div class="bg-zinc-900/70 border border-white/10 rounded-xl p-3 mb-4">
+                <p class="text-[11px] font-semibold text-zinc-300 mb-1">Columnas esperadas en tu hoja:</p>
+                <p class="text-[10px] font-mono text-emerald-400">titulo, consola, region, estado, manual, caja, notas, precio, portada_url</p>
+                <p class="text-[10px] text-zinc-500 mt-1">Consolas válidas: N64, PS1, PS2, PS3, PS4, PS5, PSP</p>
+            </div>
+
+            <p id="syncStatusMsg" class="text-xs text-center mb-3 hidden"></p>
+
+            <div class="flex gap-2">
+                <button id="resetDemoBtn" class="flex-1 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 active:scale-95 transition">
+                    Usar ejemplos
+                </button>
+                <button id="saveSyncBtn" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-xs font-semibold text-white hover:bg-blue-500 active:scale-95 transition shadow-lg shadow-blue-900/40">
+                    Guardar y cargar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATOS DE EJEMPLO (solo consolas soportadas) ---
+        const SAMPLE_GAMES = [
+            {
+                id: 1,
+                titulo: "Resident Evil 2",
+                consola: "PS1",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí, muy buen estado",
+                caja: "Jewel Case doble original",
+                notas: "Incluye ambos discos (Leon y Claire).",
+                precio: "$850 MXN",
+                portada_url: ""
+            },
+            {
+                id: 2,
+                titulo: "Metal Gear Solid",
+                consola: "PS1",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "Original sin grietas",
+                notas: "Frecuencia de Meryl en la contraportada.",
+                precio: "$750 MXN",
+                portada_url: ""
+            },
+            {
+                id: 3,
+                titulo: "Shadow of the Colossus",
+                consola: "PS2",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "DVD Negra Original",
+                notas: "Edición Black Label.",
+                precio: "$600 MXN",
+                portada_url: ""
+            },
+            {
+                id: 4,
+                titulo: "Silent Hill 2",
+                consola: "PS2",
+                region: "NTSC",
+                estado: "Solo disco y caja",
+                manual: "Pendiente",
+                caja: "Original",
+                notas: "Disco sin rayones graves, funciona al 100%.",
+                precio: "$1,900 MXN",
+                portada_url: ""
+            },
+            {
+                id: 5,
+                titulo: "The Last of Us",
+                consola: "PS3",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "Estuche Blu-ray original",
+                notas: "Incluye pase online (ya usado).",
+                precio: "$450 MXN",
+                portada_url: ""
+            },
+            {
+                id: 6,
+                titulo: "Metal Gear Solid 4: Guns of the Patriots",
+                consola: "PS3",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "Original",
+                notas: "Edición estándar, disco impecable.",
+                precio: "$380 MXN",
+                portada_url: ""
+            },
+            {
+                id: 7,
+                titulo: "Bloodborne",
+                consola: "PS4",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "Estuche azul original",
+                notas: "Edición estándar con arte reversible.",
+                precio: "$520 MXN",
+                portada_url: ""
+            },
+            {
+                id: 8,
+                titulo: "God of War",
+                consola: "PS4",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "Original",
+                notas: "Incluye mapa físico desplegable.",
+                precio: "$480 MXN",
+                portada_url: ""
+            },
+            {
+                id: 9,
+                titulo: "Demon's Souls",
+                consola: "PS5",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "N/A (estuche)",
+                caja: "Estuche blanco original",
+                notas: "Remake de Bluepoint, disco en perfecto estado.",
+                precio: "$1,150 MXN",
+                portada_url: ""
+            },
+            {
+                id: 10,
+                titulo: "Elden Ring",
+                consola: "PS5",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "N/A (estuche)",
+                caja: "Original",
+                notas: "Lanzamiento día 1, incluye postales.",
+                precio: "$900 MXN",
+                portada_url: ""
+            },
+            {
+                id: 11,
+                titulo: "Crisis Core: Final Fantasy VII",
+                consola: "PSP",
+                region: "NTSC",
+                estado: "Completo (CIB)",
+                manual: "Sí",
+                caja: "Estuche UMD original",
+                notas: "UMD sin rayones, manual en español.",
+                precio: "$700 MXN",
+                portada_url: ""
+            },
+            {
+                id: 12,
+                titulo: "Monster Hunter Freedom Unite",
+                consola: "PSP",
+                region: "NTSC",
+                estado: "Solo UMD y estuche",
+                manual: "Pendiente",
+                caja: "Original",
+                notas: "Clásico imprescindible de PSP.",
+                precio: "$550 MXN",
+                portada_url: ""
+            },
+            {
+                id: 13,
+                titulo: "The Legend of Zelda: Ocarina of Time",
+                consola: "N64",
+                region: "NTSC",
+                estado: "Cartucho + Caja Repro",
+                manual: "No",
+                caja: "Reproducción de cartón",
+                notas: "Cartucho original gris, batería guarda bien.",
+                precio: "$1,100 MXN",
+                portada_url: ""
+            },
+            {
+                id: 14,
+                titulo: "Super Mario 64",
+                consola: "N64",
+                region: "NTSC",
+                estado: "Completo",
+                manual: "Sí, algo gastado",
+                caja: "Original con bandeja",
+                notas: "Clásico indispensable de la colección.",
+                precio: "$1,400 MXN",
+                portada_url: ""
+            }
+        ];
+
+        // --- ESTADO ---
+        let allGames = loadGamesFromStorage();
+        let currentFilter = 'Todas';
+        let filteredGames = [...allGames];
+        let activeIndex = 0;
+
+        const track = document.getElementById('coverflowTrack');
+        const counterText = document.getElementById('counterText');
+        const activeTitle = document.getElementById('activeTitle');
+        const activeConsoleBadge = document.getElementById('activeConsoleBadge');
+        const activeRegion = document.getElementById('activeRegion');
+        const activeSub = document.getElementById('activeSub');
+        const dotsContainer = document.getElementById('dotsContainer');
+
+        // Colores de insignias por consola (7 consolas soportadas)
+        const CONSOLE_BADGE_STYLES = {
+            'N64':  'bg-yellow-500/20 text-yellow-300 border-yellow-400/30',
+            'PS1':  'bg-sky-500/20 text-sky-300 border-sky-400/30',
+            'PS2':  'bg-blue-500/20 text-blue-300 border-blue-400/30',
+            'PS3':  'bg-indigo-500/20 text-indigo-300 border-indigo-400/30',
+            'PS4':  'bg-violet-500/20 text-violet-300 border-violet-400/30',
+            'PS5':  'bg-slate-100/20 text-slate-100 border-slate-300/40',
+            'PSP':  'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
+        };
+
+        // --- ALMACENAMIENTO LOCAL ---
+        function loadGamesFromStorage() {
+            try {
+                const saved = localStorage.getItem('estante3d_games');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {
+                console.warn('No se pudo leer localStorage:', e);
+            }
+            return [...SAMPLE_GAMES];
+        }
+
+        function saveGamesToStorage(games) {
+            try {
+                localStorage.setItem('estante3d_games', JSON.stringify(games));
+            } catch (e) {
+                console.warn('No se pudo guardar en localStorage:', e);
+            }
+        }
+
+        // --- RENDERIZADO ---
+        function renderCarousel() {
+            filteredGames = currentFilter === 'Todas'
+                ? allGames
+                : allGames.filter(g => normalizeConsole(g.consola) === currentFilter);
+
+            counterText.textContent = `${filteredGames.length} ${filteredGames.length === 1 ? 'juego' : 'juegos'} • ${currentFilter}`;
+            track.innerHTML = '';
+            dotsContainer.innerHTML = '';
+
+            if (filteredGames.length === 0) {
+                track.innerHTML = `<div class="text-sm text-zinc-400 px-8 text-center w-full">No hay juegos registrados en ${currentFilter}.</div>`;
+                activeTitle.textContent = 'Sin juegos';
+                activeConsoleBadge.textContent = currentFilter;
+                activeRegion.textContent = '';
+                activeSub.textContent = 'Agrega juegos en tu hoja o elige otra consola';
+                return;
+            }
+
+            filteredGames.forEach((game, idx) => {
+                const consoleKey = normalizeConsole(game.consola);
+                const slot = document.createElement('div');
+                slot.className = 'cf-slot';
+                slot.dataset.index = idx;
+
+                const hasUrl = game.portada_url && game.portada_url.trim().startsWith('http');
+                const frontContent = hasUrl
+                    ? `<img src="${escapeHtml(game.portada_url)}" alt="${escapeHtml(game.titulo)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                       <div class="hidden w-full h-full flex-col justify-between">${buildPlaceholderHTML(game, consoleKey)}</div>`
+                    : buildPlaceholderHTML(game, consoleKey);
+
+                slot.innerHTML = `
+                    <div class="cf-pivot">
+                        <div class="game-box mold-${consoleKey}" data-index="${idx}">
+                            <div class="face face-front">
+                                ${frontContent}
+                            </div>
+                            <div class="face face-spine-left">
+                                <span class="spine-text">${escapeHtml(game.titulo)}</span>
+                            </div>
+                            <div class="face face-spine-right"></div>
+                            <div class="face face-back">
+                                <div>
+                                    <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+                                        <span class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">${escapeHtml(game.consola)}</span>
+                                        <span class="text-[9px] font-bold text-emerald-400">${escapeHtml(game.precio || 'S/P')}</span>
+                                    </div>
+                                    <h4 class="text-xs font-bold text-white leading-tight mb-2 line-clamp-2">${escapeHtml(game.titulo)}</h4>
+                                    <div class="space-y-1 text-[10px]">
+                                        <div class="flex justify-between gap-2">
+                                            <span class="text-zinc-500">Estado:</span>
+                                            <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.estado || '—')}</span>
+                                        </div>
+                                        <div class="flex justify-between gap-2">
+                                            <span class="text-zinc-500">Manual:</span>
+                                            <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.manual || '—')}</span>
+                                        </div>
+                                        <div class="flex justify-between gap-2">
+                                            <span class="text-zinc-500">Caja:</span>
+                                            <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.caja || '—')}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="pt-2 border-t border-white/10">
+                                    <p class="text-[9px] text-zinc-400 leading-snug italic line-clamp-3">"${escapeHtml(game.notas || 'Sin notas adicionales.')}"</p>
+                                    <p class="text-[8px] text-center uppercase tracking-widest text-zinc-500 mt-2">Toca para volver</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                const box = slot.querySelector('.game-box');
+                box.addEventListener('click', () => {
+                    if (idx === activeIndex) {
+                        box.classList.toggle('is-flipped');
+                    } else {
+                        scrollToIndex(idx);
+                    }
+                });
+
+                track.appendChild(slot);
+
+                if (filteredGames.length <= 15) {
+                    const dot = document.createElement('div');
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-white/20 transition-all duration-300';
+                    dotsContainer.appendChild(dot);
+                }
+            });
+
+            track.scrollLeft = 0;
+            activeIndex = 0;
+            updateCoverFlow();
+            updateFooterInfo(0);
+        }
+
+        function buildPlaceholderHTML(game, consoleKey) {
+            const labelMap = {
+                'N64': 'Nintendo 64',
+                'PS1': 'PlayStation',
+                'PS2': 'PlayStation 2',
+                'PS3': 'PlayStation 3',
+                'PS4': 'PlayStation 4',
+                'PS5': 'PlayStation 5',
+                'PSP': 'PSP'
+            };
+            return `
+                <div class="console-strip">
+                    <span>${labelMap[consoleKey] || game.consola}</span>
+                    <span class="opacity-70">${escapeHtml(game.region || 'NTSC')}</span>
+                </div>
+                <div class="flex-1 flex flex-col items-center justify-center p-3 text-center">
+                    <div class="w-8 h-8 rounded-lg border border-white/10 bg-white/5 flex items-center justify-center mb-2.5">
+                        <svg class="w-4 h-4 text-white/40" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-sm font-extrabold tracking-tight text-white leading-snug drop-shadow-md line-clamp-4">
+                        ${escapeHtml(game.titulo)}
+                    </h3>
+                </div>
+                <div class="px-2.5 py-2 bg-black/40 border-t border-white/10 flex items-center justify-between text-[9px] text-zinc-300">
+                    <span class="truncate max-w-[70%] font-medium">${escapeHtml(game.estado || 'Registrado')}</span>
+                    <span class="text-white/50 font-mono">3D</span>
+                </div>
+            `;
+        }
+
+        // --- COVER FLOW EN TIEMPO REAL ---
+        let rafPending = false;
+        function updateCoverFlow() {
+            const slots = track.querySelectorAll('.cf-slot');
+            if (!slots.length) return;
+
+            const trackRect = track.getBoundingClientRect();
+            const centerX = trackRect.left + trackRect.width / 2;
+
+            let closestIdx = 0;
+            let closestDist = Infinity;
+
+            slots.forEach((slot, idx) => {
+                const rect = slot.getBoundingClientRect();
+                const slotCenter = rect.left + rect.width / 2;
+                const distFromCenter = slotCenter - centerX;
+                const absDist = Math.abs(distFromCenter);
+
+                const norm = Math.min(Math.max(distFromCenter / 220, -2.5), 2.5);
+                const absNorm = Math.abs(norm);
+
+                if (absDist < closestDist) {
+                    closestDist = absDist;
+                    closestIdx = idx;
+                }
+
+                const rotateY = -norm * 54;
+                const translateZ = -absNorm * 130 + (absNorm < 0.35 ? 65 : 0);
+                const scale = Math.max(0.76, 1.06 - absNorm * 0.16);
+                const opacity = Math.max(0.32, 1 - absNorm * 0.28);
+
+                const pivot = slot.querySelector('.cf-pivot');
+                pivot.style.transform = `translateZ(${translateZ.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+                pivot.style.opacity = opacity.toFixed(2);
+                slot.style.zIndex = Math.round(100 - absNorm * 20);
+
+                if (absNorm > 0.65) {
+                    const box = slot.querySelector('.game-box');
+                    if (box && box.classList.contains('is-flipped')) {
+                        box.classList.remove('is-flipped');
+                    }
+                }
+            });
+
+            if (closestIdx !== activeIndex) {
+                activeIndex = closestIdx;
+                updateFooterInfo(closestIdx);
+            }
+        }
+
+        function updateFooterInfo(idx) {
+            const game = filteredGames[idx];
+            if (!game) return;
+
+            const consoleKey = normalizeConsole(game.consola);
+            activeTitle.textContent = game.titulo;
+            activeConsoleBadge.textContent = consoleKey;
+            activeConsoleBadge.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${CONSOLE_BADGE_STYLES[consoleKey] || 'bg-zinc-800 text-zinc-200 border-white/10'}`;
+            activeRegion.textContent = game.region || 'NTSC';
+            activeSub.textContent = `${game.estado || 'En colección'} • Toca la caja para voltear`;
+
+            const dots = dotsContainer.querySelectorAll('div');
+            dots.forEach((d, i) => {
+                if (i === idx) {
+                    d.className = 'w-4 h-1.5 rounded-full bg-white transition-all duration-300';
+                } else {
+                    d.className = 'w-1.5 h-1.5 rounded-full bg-white/25 transition-all duration-300';
+                }
+            });
+        }
+
+        function scrollToIndex(idx) {
+            const slot = track.querySelector(`.cf-slot[data-index="${idx}"]`);
+            if (!slot) return;
+            slot.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+
+        track.addEventListener('scroll', () => {
+            if (!rafPending) {
+                rafPending = true;
+                requestAnimationFrame(() => {
+                    updateCoverFlow();
+                    rafPending = false;
+                });
+            }
+        }, { passive: true });
+
+        window.addEventListener('resize', updateCoverFlow);
+
+        // --- FILTROS ---
+        document.querySelectorAll('.filter-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentFilter = btn.dataset.filter;
+                document.querySelectorAll('.filter-pill').forEach(b => {
+                    b.className = 'filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10';
+                });
+                btn.className = 'filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-white text-black shadow';
+                renderCarousel();
+            });
+        });
+
+        // --- MODAL SYNC ---
+        const syncModal = document.getElementById('syncModal');
+        const openSyncBtn = document.getElementById('openSyncBtn');
+        const closeSyncBtn = document.getElementById('closeSyncBtn');
+        const saveSyncBtn = document.getElementById('saveSyncBtn');
+        const resetDemoBtn = document.getElementById('resetDemoBtn');
+        const sheetUrlInput = document.getElementById('sheetUrlInput');
+        const syncStatusMsg = document.getElementById('syncStatusMsg');
+
+        openSyncBtn.addEventListener('click', () => {
+            sheetUrlInput.value = localStorage.getItem('estante3d_url') || '';
+            syncStatusMsg.classList.add('hidden');
+            syncModal.classList.remove('hidden');
+            syncModal.classList.add('flex');
+        });
+
+        closeSyncBtn.addEventListener('click', closeSyncModal);
+        syncModal.addEventListener('click', (e) => {
+            if (e.target === syncModal) closeSyncModal();
+        });
+
+        function closeSyncModal() {
+            syncModal.classList.add('hidden');
+            syncModal.classList.remove('flex');
+        }
+
+        function showSyncMsg(text, isError = false) {
+            syncStatusMsg.textContent = text;
+            syncStatusMsg.className = `text-xs text-center mb-3 ${isError ? 'text-red-400' : 'text-emerald-400'}`;
+            syncStatusMsg.classList.remove('hidden');
+        }
+
+        resetDemoBtn.addEventListener('click', () => {
+            allGames = [...SAMPLE_GAMES];
+            saveGamesToStorage(allGames);
+            localStorage.removeItem('estante3d_url');
+            showSyncMsg('Lista de ejemplo restaurada.');
+            renderCarousel();
+            setTimeout(closeSyncModal, 700);
+        });
+
+        saveSyncBtn.addEventListener('click', async () => {
+            const url = sheetUrlInput.value.trim();
+            if (!url) {
+                showSyncMsg('Pega una URL válida o usa los ejemplos.', true);
+                return;
+            }
+            showSyncMsg('Conectando con tu hoja...');
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('No se pudo leer la URL');
+                const data = await res.json();
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('El JSON no contiene una lista válida de juegos.');
+                }
+                allGames = data;
+                saveGamesToStorage(allGames);
+                localStorage.setItem('estante3d_url', url);
+                showSyncMsg(`¡Listo! ${allGames.length} juegos cargados.`);
+                renderCarousel();
+                setTimeout(closeSyncModal, 800);
+            } catch (err) {
+                showSyncMsg('Error al cargar. Verifica que la Web App esté pública.', true);
+                console.error(err);
+            }
+        });
+
+        // --- UTILIDADES ---
+        function normalizeConsole(str) {
+            const s = (str || '').toUpperCase().trim();
+            if (s.includes('N64') || s.includes('NINTENDO 64') || s.includes('64')) return 'N64';
+            if (s.includes('PSP') || s.includes('PORTABLE')) return 'PSP';
+            if (s.includes('PS5') || s.includes('PLAYSTATION 5')) return 'PS5';
+            if (s.includes('PS4') || s.includes('PLAYSTATION 4')) return 'PS4';
+            if (s.includes('PS3') || s.includes('PLAYSTATION 3')) return 'PS3';
+            if (s.includes('PS2') || s.includes('PLAYSTATION 2')) return 'PS2';
+            if (s.includes('PS1') || s.includes('PSX') || s.includes('PLAYSTATION')) return 'PS1';
+            return 'PS2';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        renderCarousel();
+    </script>
+</body>
+</html>
