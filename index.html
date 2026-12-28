@@ -65,7 +65,8 @@
 
         .cf-slot {
             flex: 0 0 220px;
-            height: 360px;
+            /* Se adapta a pantallas bajas para no recortar la caja 3D */
+            height: min(360px, 100%);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -94,6 +95,48 @@
 
         .game-box.is-flipped {
             transform: rotateY(180deg);
+        }
+
+        /* --- BARRA DEL ABECEDARIO --- */
+        .alpha-btn {
+            flex: 0 0 auto;
+            min-width: 20px;
+            height: 24px;
+            padding: 0 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: rgba(244, 244, 245, 0.65);
+            border-radius: 6px;
+            transition: color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+            background: transparent;
+            border: 1px solid transparent;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .alpha-btn:not(:disabled):hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .alpha-btn:not(:disabled):active {
+            transform: scale(0.88);
+        }
+
+        .alpha-btn.is-active {
+            background: #fff;
+            color: #000;
+            border-color: #fff;
+        }
+
+        .alpha-btn:disabled {
+            color: rgba(244, 244, 245, 0.15);
+            cursor: default;
         }
 
         /* --- SISTEMA DE MOLDES POR CONSOLA --- */
@@ -148,7 +191,7 @@
             --front-bg: linear-gradient(155deg, #16233a 0%, #050810 100%);
         }
 
-        /* PSP: Estuche UMD compacto (jewel pequeño) */
+        /* PSP: Estuche UMD (proporción real 63×105 mm ≈ 1:1.67) */
         .mold-PSP {
             --w: 150px;
             --h: 250px;
@@ -305,7 +348,7 @@
             </button>
         </div>
 
-        <!-- Filtros por Consola (solo 7 consolas soportadas) -->
+        <!-- Filtros por Consola -->
         <nav id="filterBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             <button data-filter="Todas" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-white text-black shadow">Todas</button>
             <button data-filter="N64" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">N64</button>
@@ -316,6 +359,9 @@
             <button data-filter="PS5" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PS5</button>
             <button data-filter="PSP" class="filter-pill px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all bg-zinc-900/80 text-zinc-300 border border-white/10">PSP</button>
         </nav>
+
+        <!-- Barra del abecedario (A–Z + Ñ) -->
+        <nav id="alphaBar" class="flex items-center gap-0.5 overflow-x-auto no-scrollbar"></nav>
     </header>
 
     <main class="coverflow-viewport">
@@ -376,175 +422,24 @@
     <script>
         // --- DATOS DE EJEMPLO (solo consolas soportadas) ---
         const SAMPLE_GAMES = [
-            {
-                id: 1,
-                titulo: "Resident Evil 2",
-                consola: "PS1",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí, muy buen estado",
-                caja: "Jewel Case doble original",
-                notas: "Incluye ambos discos (Leon y Claire).",
-                precio: "$850 MXN",
-                portada_url: ""
-            },
-            {
-                id: 2,
-                titulo: "Metal Gear Solid",
-                consola: "PS1",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "Original sin grietas",
-                notas: "Frecuencia de Meryl en la contraportada.",
-                precio: "$750 MXN",
-                portada_url: ""
-            },
-            {
-                id: 3,
-                titulo: "Shadow of the Colossus",
-                consola: "PS2",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "DVD Negra Original",
-                notas: "Edición Black Label.",
-                precio: "$600 MXN",
-                portada_url: ""
-            },
-            {
-                id: 4,
-                titulo: "Silent Hill 2",
-                consola: "PS2",
-                region: "NTSC",
-                estado: "Solo disco y caja",
-                manual: "Pendiente",
-                caja: "Original",
-                notas: "Disco sin rayones graves, funciona al 100%.",
-                precio: "$1,900 MXN",
-                portada_url: ""
-            },
-            {
-                id: 5,
-                titulo: "The Last of Us",
-                consola: "PS3",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "Estuche Blu-ray original",
-                notas: "Incluye pase online (ya usado).",
-                precio: "$450 MXN",
-                portada_url: ""
-            },
-            {
-                id: 6,
-                titulo: "Metal Gear Solid 4: Guns of the Patriots",
-                consola: "PS3",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "Original",
-                notas: "Edición estándar, disco impecable.",
-                precio: "$380 MXN",
-                portada_url: ""
-            },
-            {
-                id: 7,
-                titulo: "Bloodborne",
-                consola: "PS4",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "Estuche azul original",
-                notas: "Edición estándar con arte reversible.",
-                precio: "$520 MXN",
-                portada_url: ""
-            },
-            {
-                id: 8,
-                titulo: "God of War",
-                consola: "PS4",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "Original",
-                notas: "Incluye mapa físico desplegable.",
-                precio: "$480 MXN",
-                portada_url: ""
-            },
-            {
-                id: 9,
-                titulo: "Demon's Souls",
-                consola: "PS5",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "N/A (estuche)",
-                caja: "Estuche blanco original",
-                notas: "Remake de Bluepoint, disco en perfecto estado.",
-                precio: "$1,150 MXN",
-                portada_url: ""
-            },
-            {
-                id: 10,
-                titulo: "Elden Ring",
-                consola: "PS5",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "N/A (estuche)",
-                caja: "Original",
-                notas: "Lanzamiento día 1, incluye postales.",
-                precio: "$900 MXN",
-                portada_url: ""
-            },
-            {
-                id: 11,
-                titulo: "Crisis Core: Final Fantasy VII",
-                consola: "PSP",
-                region: "NTSC",
-                estado: "Completo (CIB)",
-                manual: "Sí",
-                caja: "Estuche UMD original",
-                notas: "UMD sin rayones, manual en español.",
-                precio: "$700 MXN",
-                portada_url: ""
-            },
-            {
-                id: 12,
-                titulo: "Monster Hunter Freedom Unite",
-                consola: "PSP",
-                region: "NTSC",
-                estado: "Solo UMD y estuche",
-                manual: "Pendiente",
-                caja: "Original",
-                notas: "Clásico imprescindible de PSP.",
-                precio: "$550 MXN",
-                portada_url: ""
-            },
-            {
-                id: 13,
-                titulo: "The Legend of Zelda: Ocarina of Time",
-                consola: "N64",
-                region: "NTSC",
-                estado: "Cartucho + Caja Repro",
-                manual: "No",
-                caja: "Reproducción de cartón",
-                notas: "Cartucho original gris, batería guarda bien.",
-                precio: "$1,100 MXN",
-                portada_url: ""
-            },
-            {
-                id: 14,
-                titulo: "Super Mario 64",
-                consola: "N64",
-                region: "NTSC",
-                estado: "Completo",
-                manual: "Sí, algo gastado",
-                caja: "Original con bandeja",
-                notas: "Clásico indispensable de la colección.",
-                precio: "$1,400 MXN",
-                portada_url: ""
-            }
+            { id: 1, titulo: "Resident Evil 2", consola: "PS1", region: "NTSC", estado: "Completo (CIB)", manual: "Sí, muy buen estado", caja: "Jewel Case doble original", notas: "Incluye ambos discos (Leon y Claire).", precio: "$850 MXN", portada_url: "" },
+            { id: 2, titulo: "Metal Gear Solid", consola: "PS1", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "Original sin grietas", notas: "Frecuencia de Meryl en la contraportada.", precio: "$750 MXN", portada_url: "" },
+            { id: 3, titulo: "Shadow of the Colossus", consola: "PS2", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "DVD Negra Original", notas: "Edición Black Label.", precio: "$600 MXN", portada_url: "" },
+            { id: 4, titulo: "Silent Hill 2", consola: "PS2", region: "NTSC", estado: "Solo disco y caja", manual: "Pendiente", caja: "Original", notas: "Disco sin rayones graves, funciona al 100%.", precio: "$1,900 MXN", portada_url: "" },
+            { id: 5, titulo: "The Last of Us", consola: "PS3", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "Estuche Blu-ray original", notas: "Incluye pase online (ya usado).", precio: "$450 MXN", portada_url: "" },
+            { id: 6, titulo: "Metal Gear Solid 4: Guns of the Patriots", consola: "PS3", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "Original", notas: "Edición estándar, disco impecable.", precio: "$380 MXN", portada_url: "" },
+            { id: 7, titulo: "Bloodborne", consola: "PS4", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "Estuche azul original", notas: "Edición estándar con arte reversible.", precio: "$520 MXN", portada_url: "" },
+            { id: 8, titulo: "God of War", consola: "PS4", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "Original", notas: "Incluye mapa físico desplegable.", precio: "$480 MXN", portada_url: "" },
+            { id: 9, titulo: "Demon's Souls", consola: "PS5", region: "NTSC", estado: "Completo (CIB)", manual: "N/A (estuche)", caja: "Estuche blanco original", notas: "Remake de Bluepoint, disco en perfecto estado.", precio: "$1,150 MXN", portada_url: "" },
+            { id: 10, titulo: "Elden Ring", consola: "PS5", region: "NTSC", estado: "Completo (CIB)", manual: "N/A (estuche)", caja: "Original", notas: "Lanzamiento día 1, incluye postales.", precio: "$900 MXN", portada_url: "" },
+            { id: 11, titulo: "Crisis Core: Final Fantasy VII", consola: "PSP", region: "NTSC", estado: "Completo (CIB)", manual: "Sí", caja: "Estuche UMD original", notas: "UMD sin rayones, manual en español.", precio: "$700 MXN", portada_url: "" },
+            { id: 12, titulo: "Monster Hunter Freedom Unite", consola: "PSP", region: "NTSC", estado: "Solo UMD y estuche", manual: "Pendiente", caja: "Original", notas: "Clásico imprescindible de PSP.", precio: "$550 MXN", portada_url: "" },
+            { id: 13, titulo: "The Legend of Zelda: Ocarina of Time", consola: "N64", region: "NTSC", estado: "Cartucho + Caja Repro", manual: "No", caja: "Reproducción de cartón", notas: "Cartucho original gris, batería guarda bien.", precio: "$1,100 MXN", portada_url: "" },
+            { id: 14, titulo: "Super Mario 64", consola: "N64", region: "NTSC", estado: "Completo", manual: "Sí, algo gastado", caja: "Original con bandeja", notas: "Clásico indispensable de la colección.", precio: "$1,400 MXN", portada_url: "" }
         ];
+
+        // --- ABECEDARIO (incluye Ñ para español) ---
+        const ALPHABET = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','Ñ','O','P','Q','R','S','T','U','V','W','X','Y','Z'];
 
         // --- ESTADO ---
         let allGames = loadGamesFromStorage();
@@ -559,8 +454,9 @@
         const activeRegion = document.getElementById('activeRegion');
         const activeSub = document.getElementById('activeSub');
         const dotsContainer = document.getElementById('dotsContainer');
+        const alphaBar = document.getElementById('alphaBar');
 
-        // Colores de insignias por consola (7 consolas soportadas)
+        // Colores de insignias por consola
         const CONSOLE_BADGE_STYLES = {
             'N64':  'bg-yellow-500/20 text-yellow-300 border-yellow-400/30',
             'PS1':  'bg-sky-500/20 text-sky-300 border-sky-400/30',
@@ -570,6 +466,18 @@
             'PS5':  'bg-slate-100/20 text-slate-100 border-slate-300/40',
             'PSP':  'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
         };
+
+        // --- UTILIDADES DE LETRA ---
+        // Devuelve la "letra normalizada" de un título:
+        //  - Á → A, É → E, etc.
+        //  - Ñ se conserva como Ñ (letra propia del español)
+        //  - Números y símbolos se devuelven tal cual (no matchean ningún botón)
+        function getFirstLetter(titulo) {
+            const first = (titulo || '').trim().charAt(0).toUpperCase();
+            if (!first) return '';
+            if (first === 'Ñ') return 'Ñ';
+            return first.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+        }
 
         // --- ALMACENAMIENTO LOCAL ---
         function loadGamesFromStorage() {
@@ -593,6 +501,36 @@
             }
         }
 
+        // --- BARRA DEL ABECEDARIO ---
+        function renderAlphaBar() {
+            alphaBar.innerHTML = '';
+            ALPHABET.forEach(letter => {
+                const hasMatch = filteredGames.some(g => getFirstLetter(g.titulo) === letter);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'alpha-btn';
+                btn.textContent = letter;
+                btn.dataset.letter = letter;
+                btn.disabled = !hasMatch;
+
+                if (hasMatch) {
+                    btn.addEventListener('click', () => {
+                        const idx = filteredGames.findIndex(g => getFirstLetter(g.titulo) === letter);
+                        if (idx >= 0) scrollToIndex(idx);
+                    });
+                }
+
+                alphaBar.appendChild(btn);
+            });
+        }
+
+        function updateActiveLetter(letter) {
+            alphaBar.querySelectorAll('.alpha-btn').forEach(btn => {
+                const isActive = btn.dataset.letter === letter && !btn.disabled;
+                btn.classList.toggle('is-active', isActive);
+            });
+        }
+
         // --- RENDERIZADO ---
         function renderCarousel() {
             filteredGames = currentFilter === 'Todas'
@@ -602,6 +540,9 @@
             counterText.textContent = `${filteredGames.length} ${filteredGames.length === 1 ? 'juego' : 'juegos'} • ${currentFilter}`;
             track.innerHTML = '';
             dotsContainer.innerHTML = '';
+
+            // La barra del abecedario se reconstruye según el filtro activo
+            renderAlphaBar();
 
             if (filteredGames.length === 0) {
                 track.innerHTML = `<div class="text-sm text-zinc-400 px-8 text-center w-full">No hay juegos registrados en ${currentFilter}.</div>`;
@@ -791,6 +732,10 @@
                     d.className = 'w-1.5 h-1.5 rounded-full bg-white/25 transition-all duration-300';
                 }
             });
+
+            // Resaltar la letra activa en la barra del abecedario
+            const activeLetter = getFirstLetter(game.titulo);
+            updateActiveLetter(activeLetter);
         }
 
         function scrollToIndex(idx) {
