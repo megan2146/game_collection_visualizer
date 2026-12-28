@@ -79,7 +79,6 @@
 
         .cf-pivot {
             transform-style: preserve-3d;
-            will-change: transform, opacity;
             cursor: pointer;
             position: relative;
             -webkit-box-reflect: below 14px linear-gradient(transparent 68%, rgba(255, 255, 255, 0.16) 100%);
@@ -250,48 +249,6 @@
             justify-content: space-between;
             border: 1px solid rgba(255, 255, 255, 0.15);
             box-shadow: 0 20px 35px rgba(0, 0, 0, 0.7);
-        }
-
-        .face-spine-left {
-            width: var(--d);
-            height: var(--h);
-            left: calc((var(--w) - var(--d)) / 2);
-            background: var(--spine-bg);
-            transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-left: 1px solid rgba(255,255,255,0.18);
-            border-right: 1px solid rgba(0,0,0,0.6);
-        }
-
-        .face-spine-right {
-            width: var(--d);
-            height: var(--h);
-            left: calc((var(--w) - var(--d)) / 2);
-            background: #0d0d10;
-            transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
-            border-left: 1px solid rgba(0,0,0,0.6);
-            border-right: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .spine-text {
-            writing-mode: vertical-rl;
-            transform: rotate(180deg);
-            font-size: 9px;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.9);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-height: calc(var(--h) - 20px);
-        }
-
-        /* Lomo PS5 (claro): texto oscuro para contraste */
-        .mold-PS5 .spine-text {
-            color: #0f172a;
         }
 
         .shelf-line {
@@ -468,10 +425,6 @@
         };
 
         // --- UTILIDADES DE LETRA ---
-        // Devuelve la "letra normalizada" de un título:
-        //  - Á → A, É → E, etc.
-        //  - Ñ se conserva como Ñ (letra propia del español)
-        //  - Números y símbolos se devuelven tal cual (no matchean ningún botón)
         function getFirstLetter(titulo) {
             const first = (titulo || '').trim().charAt(0).toUpperCase();
             if (!first) return '';
@@ -565,16 +518,13 @@
                        <div class="hidden w-full h-full flex-col justify-between">${buildPlaceholderHTML(game, consoleKey)}</div>`
                     : buildPlaceholderHTML(game, consoleKey);
 
+                // Sin lomos: solo frente y atrás. El flip rota el game-box 180° y revela la cara trasera.
                 slot.innerHTML = `
                     <div class="cf-pivot">
                         <div class="game-box mold-${consoleKey}" data-index="${idx}">
                             <div class="face face-front">
                                 ${frontContent}
                             </div>
-                            <div class="face face-spine-left">
-                                <span class="spine-text">${escapeHtml(game.titulo)}</span>
-                            </div>
-                            <div class="face face-spine-right"></div>
                             <div class="face face-back">
                                 <div>
                                     <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
@@ -675,11 +625,19 @@
             let closestIdx = 0;
             let closestDist = Infinity;
 
+            // Umbral de "fuera de vista": slots más lejos que viewport + margen
+            // se saltan para no escribirles estilos en cada frame.
+            const cullLimit = trackRect.width + 400;
+
             slots.forEach((slot, idx) => {
                 const rect = slot.getBoundingClientRect();
                 const slotCenter = rect.left + rect.width / 2;
                 const distFromCenter = slotCenter - centerX;
                 const absDist = Math.abs(distFromCenter);
+
+                // Throttle: si el slot está muy lejos del centro, no gastes ciclos
+                // aplicando transforms. Conserva su último estado; no se ve.
+                if (absDist > cullLimit) return;
 
                 const norm = Math.min(Math.max(distFromCenter / 220, -2.5), 2.5);
                 const absNorm = Math.abs(norm);
@@ -733,7 +691,6 @@
                 }
             });
 
-            // Resaltar la letra activa en la barra del abecedario
             const activeLetter = getFirstLetter(game.titulo);
             updateActiveLetter(activeLetter);
         }
