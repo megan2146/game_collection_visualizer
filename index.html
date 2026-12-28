@@ -377,6 +377,13 @@
     </div>
 
     <script>
+        // --- CONFIGURACIÓN DE VIRTUALIZACIÓN ---
+        // Cuántos juegos renderizados a cada lado del índice activo.
+        // Aumenta si ves "flicker" al hacer scroll muy rápido; baja si tu iPhone se calienta.
+        const BUFFER_SIZE = 10;
+        // Ventana actual de slots renderizados (para early-return en cada frame).
+        let visibilityWindow = { min: -1, max: -1 };
+
         // --- DATOS DE EJEMPLO (solo consolas soportadas) ---
         const SAMPLE_GAMES = [
             { id: 1, titulo: "Resident Evil 2", consola: "PS1", region: "NTSC", estado: "Completo (CIB)", manual: "Sí, muy buen estado", caja: "Jewel Case doble original", notas: "Incluye ambos discos (Leon y Claire).", precio: "$850 MXN", portada_url: "" },
@@ -484,7 +491,7 @@
             });
         }
 
-        // --- RENDERIZADO ---
+        // --- RENDERIZADO (solo cascarones; el contenido se inyecta bajo demanda) ---
         function renderCarousel() {
             filteredGames = currentFilter === 'Todas'
                 ? allGames
@@ -506,65 +513,14 @@
                 return;
             }
 
+            // Creamos solo slots vacíos: cada uno ocupa su lugar en el scroll,
+            // pero su contenido 3D (caras, imágenes, reflection, shadows) se
+            // crea/destruye dinámicamente según la ventana visible.
             filteredGames.forEach((game, idx) => {
-                const consoleKey = normalizeConsole(game.consola);
                 const slot = document.createElement('div');
                 slot.className = 'cf-slot';
                 slot.dataset.index = idx;
-
-                const hasUrl = game.portada_url && game.portada_url.trim().startsWith('http');
-                const frontContent = hasUrl
-                    ? `<img src="${escapeHtml(game.portada_url)}" alt="${escapeHtml(game.titulo)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-                       <div class="hidden w-full h-full flex-col justify-between">${buildPlaceholderHTML(game, consoleKey)}</div>`
-                    : buildPlaceholderHTML(game, consoleKey);
-
-                // Sin lomos: solo frente y atrás. El flip rota el game-box 180° y revela la cara trasera.
-                slot.innerHTML = `
-                    <div class="cf-pivot">
-                        <div class="game-box mold-${consoleKey}" data-index="${idx}">
-                            <div class="face face-front">
-                                ${frontContent}
-                            </div>
-                            <div class="face face-back">
-                                <div>
-                                    <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
-                                        <span class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">${escapeHtml(game.consola)}</span>
-                                        <span class="text-[9px] font-bold text-emerald-400">${escapeHtml(game.precio || 'S/P')}</span>
-                                    </div>
-                                    <h4 class="text-xs font-bold text-white leading-tight mb-2 line-clamp-2">${escapeHtml(game.titulo)}</h4>
-                                    <div class="space-y-1 text-[10px]">
-                                        <div class="flex justify-between gap-2">
-                                            <span class="text-zinc-500">Estado:</span>
-                                            <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.estado || '—')}</span>
-                                        </div>
-                                        <div class="flex justify-between gap-2">
-                                            <span class="text-zinc-500">Manual:</span>
-                                            <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.manual || '—')}</span>
-                                        </div>
-                                        <div class="flex justify-between gap-2">
-                                            <span class="text-zinc-500">Caja:</span>
-                                            <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.caja || '—')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pt-2 border-t border-white/10">
-                                    <p class="text-[9px] text-zinc-400 leading-snug italic line-clamp-3">"${escapeHtml(game.notas || 'Sin notas adicionales.')}"</p>
-                                    <p class="text-[8px] text-center uppercase tracking-widest text-zinc-500 mt-2">Toca para volver</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-
-                const box = slot.querySelector('.game-box');
-                box.addEventListener('click', () => {
-                    if (idx === activeIndex) {
-                        box.classList.toggle('is-flipped');
-                    } else {
-                        scrollToIndex(idx);
-                    }
-                });
-
+                slot.dataset.rendered = 'false';
                 track.appendChild(slot);
 
                 if (filteredGames.length <= 15) {
@@ -576,8 +532,95 @@
 
             track.scrollLeft = 0;
             activeIndex = 0;
+            // Forzamos que updateCoverFlow() haga el primer render completo.
+            visibilityWindow = { min: -1, max: -1 };
             updateCoverFlow();
             updateFooterInfo(0);
+        }
+
+        // --- VIRTUALIZACIÓN: construye el contenido 3D de un slot ---
+        function renderSlotContent(slot, idx) {
+            const game = filteredGames[idx];
+            if (!game) return;
+
+            const consoleKey = normalizeConsole(game.consola);
+            const hasUrl = game.portada_url && game.portada_url.trim().startsWith('http');
+            const frontContent = hasUrl
+                ? `<img src="${escapeHtml(game.portada_url)}" alt="${escapeHtml(game.titulo)}"
+                        class="w-full h-full object-cover" decoding="async"
+                        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                   <div class="hidden w-full h-full flex-col justify-between">${buildPlaceholderHTML(game, consoleKey)}</div>`
+                : buildPlaceholderHTML(game, consoleKey);
+
+            // Sin lomos: solo frente y atrás. El flip rota el game-box 180° y revela la cara trasera.
+            slot.innerHTML = `
+                <div class="cf-pivot">
+                    <div class="game-box mold-${consoleKey}" data-index="${idx}">
+                        <div class="face face-front">
+                            ${frontContent}
+                        </div>
+                        <div class="face face-back">
+                            <div>
+                                <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+                                    <span class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">${escapeHtml(game.consola)}</span>
+                                    <span class="text-[9px] font-bold text-emerald-400">${escapeHtml(game.precio || 'S/P')}</span>
+                                </div>
+                                <h4 class="text-xs font-bold text-white leading-tight mb-2 line-clamp-2">${escapeHtml(game.titulo)}</h4>
+                                <div class="space-y-1 text-[10px]">
+                                    <div class="flex justify-between gap-2">
+                                        <span class="text-zinc-500">Estado:</span>
+                                        <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.estado || '—')}</span>
+                                    </div>
+                                    <div class="flex justify-between gap-2">
+                                        <span class="text-zinc-500">Manual:</span>
+                                        <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.manual || '—')}</span>
+                                    </div>
+                                    <div class="flex justify-between gap-2">
+                                        <span class="text-zinc-500">Caja:</span>
+                                        <span class="text-zinc-200 font-medium text-right">${escapeHtml(game.caja || '—')}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="pt-2 border-t border-white/10">
+                                <p class="text-[9px] text-zinc-400 leading-snug italic line-clamp-3">"${escapeHtml(game.notas || 'Sin notas adicionales.')}"</p>
+                                <p class="text-[8px] text-center uppercase tracking-widest text-zinc-500 mt-2">Toca para volver</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const box = slot.querySelector('.game-box');
+            box.addEventListener('click', () => {
+                if (idx === activeIndex) {
+                    box.classList.toggle('is-flipped');
+                } else {
+                    scrollToIndex(idx);
+                }
+            });
+        }
+
+        // --- VIRTUALIZACIÓN: gestiona qué slots están vivos ---
+        function updateVisibility(slots) {
+            const minIdx = Math.max(0, activeIndex - BUFFER_SIZE);
+            const maxIdx = Math.min(filteredGames.length - 1, activeIndex + BUFFER_SIZE);
+
+            // Early-return en cada frame si la ventana no se movió.
+            if (minIdx === visibilityWindow.min && maxIdx === visibilityWindow.max) return;
+            visibilityWindow = { min: minIdx, max: maxIdx };
+
+            slots.forEach((slot, idx) => {
+                const shouldRender = idx >= minIdx && idx <= maxIdx;
+                const isRendered = slot.dataset.rendered === 'true';
+
+                if (shouldRender && !isRendered) {
+                    renderSlotContent(slot, idx);
+                    slot.dataset.rendered = 'true';
+                } else if (!shouldRender && isRendered) {
+                    slot.innerHTML = ''; // libera texturas GPU, reflection, shadows, imágenes
+                    slot.dataset.rendered = 'false';
+                }
+            });
         }
 
         function buildPlaceholderHTML(game, consoleKey) {
@@ -622,37 +665,55 @@
             const trackRect = track.getBoundingClientRect();
             const centerX = trackRect.left + trackRect.width / 2;
 
-            let closestIdx = 0;
-            let closestDist = Infinity;
-
             // Umbral de "fuera de vista": slots más lejos que viewport + margen
             // se saltan para no escribirles estilos en cada frame.
             const cullLimit = trackRect.width + 400;
 
-            slots.forEach((slot, idx) => {
-                const rect = slot.getBoundingClientRect();
+            // Fase 1: SOLO lecturas (evita layout thrashing read/write intercalado).
+            let closestIdx = 0;
+            let closestDist = Infinity;
+            const slotRects = [];
+            for (let i = 0; i < slots.length; i++) {
+                const rect = slots[i].getBoundingClientRect();
+                slotRects.push(rect);
+                const slotCenter = rect.left + rect.width / 2;
+                const absDist = Math.abs(slotCenter - centerX);
+                if (absDist < closestDist) {
+                    closestDist = absDist;
+                    closestIdx = i;
+                }
+            }
+
+            // Fase 2: actualizar índice activo y su footer.
+            if (closestIdx !== activeIndex) {
+                activeIndex = closestIdx;
+                updateFooterInfo(closestIdx);
+            }
+
+            // Fase 3: render/liberación de slots según ventana (early-return si no cambió).
+            updateVisibility(slots);
+
+            // Fase 4: SOLO escrituras de estilos.
+            for (let i = 0; i < slots.length; i++) {
+                const slot = slots[i];
+                const rect = slotRects[i];
                 const slotCenter = rect.left + rect.width / 2;
                 const distFromCenter = slotCenter - centerX;
                 const absDist = Math.abs(distFromCenter);
 
-                // Throttle: si el slot está muy lejos del centro, no gastes ciclos
-                // aplicando transforms. Conserva su último estado; no se ve.
-                if (absDist > cullLimit) return;
+                if (absDist > cullLimit) continue;
+
+                const pivot = slot.querySelector('.cf-pivot');
+                if (!pivot) continue; // slot vacío (virtualizado) → nada que transformar
 
                 const norm = Math.min(Math.max(distFromCenter / 220, -2.5), 2.5);
                 const absNorm = Math.abs(norm);
-
-                if (absDist < closestDist) {
-                    closestDist = absDist;
-                    closestIdx = idx;
-                }
 
                 const rotateY = -norm * 54;
                 const translateZ = -absNorm * 130 + (absNorm < 0.35 ? 65 : 0);
                 const scale = Math.max(0.76, 1.06 - absNorm * 0.16);
                 const opacity = Math.max(0.32, 1 - absNorm * 0.28);
 
-                const pivot = slot.querySelector('.cf-pivot');
                 pivot.style.transform = `translateZ(${translateZ.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
                 pivot.style.opacity = opacity.toFixed(2);
                 slot.style.zIndex = Math.round(100 - absNorm * 20);
@@ -663,11 +724,6 @@
                         box.classList.remove('is-flipped');
                     }
                 }
-            });
-
-            if (closestIdx !== activeIndex) {
-                activeIndex = closestIdx;
-                updateFooterInfo(closestIdx);
             }
         }
 
